@@ -1,0 +1,263 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SizeItUpGame from '../components/SizeItUpGame.astro';
+import MicroFeedbackBar from '../components/MicroFeedbackBar.astro';
+import { SITE } from '../config/site';
+import { GAME_MODES, SCALE_OBJECTS, formatMeters } from '../data/objects';
+
+const featuredObjects = [
+  'blue-whale',
+  't-rex',
+  'eiffel-tower',
+  'statue-of-liberty',
+  'godzilla-2024',
+  'millennium-falcon',
+  'nintendo-switch-2',
+  'rms-titanic',
+].map((slug) => SCALE_OBJECTS.find((o) => o.slug === slug)!).filter(Boolean);
+
+const homeFaqs = [
+  {
+    q: 'How do you play Size It Up Infinite?',
+    a: 'Each round shows one fixed real-world reference object on the left and a mystery silhouette on the right. Drag the magenta bounding box or slide the scale bar until the proportion looks right, then click Lock In Guess to reveal exact metric and imperial truth.',
+  },
+  {
+    q: 'How is Size It Up Infinite different from a once-a-day puzzle?',
+    a: 'You never hit a 24-hour lockout. Switch freely between Classic Infinite, Animals, Geography, and Pop Culture for endless rounds, or play the Daily 5 seeded challenge where every player gets the same 5 pairs each UTC day.',
+  },
+  {
+    q: 'Are the object dimensions verified?',
+    a: 'Yes. Every silhouette uses verified dimensions from NOAA, Smithsonian, NASA, ISO 7810, National Park Service, and official hardware or studio specifications — never guessed estimates.',
+  },
+  {
+    q: 'Can I play on mobile and share my score?',
+    a: 'Yes. Drag directly on the target silhouette or use the precision slider on any phone screen, then copy your Wordle-style emoji grid or export a 1200x630 PNG score card in one click.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: SITE.name,
+    url: SITE.url,
+    applicationCategory: 'GameApplication',
+    operatingSystem: 'Any (Browser)',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: SITE.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: homeFaqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="Size It Up Infinite — Unlimited Visual Scale Game"
+  description="Play Size It Up Infinite free online. Drag and resize mystery silhouettes to real-world scale across Classic, Animals, Geography, Pop Culture, and Daily 5 modes."
+  pageType="home"
+  jsonLd={jsonLd}
+>
+  <!-- Compact Editorial Masthead -->
+  <section class="w-full border-b border-[#e6e6e6] bg-white pt-4 pb-3" data-track-sec="hero-title">
+    <div class="mx-auto max-w-6xl px-3 sm:px-6 flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-black leading-tight">
+        Size It Up Infinite
+      </h1>
+      <p class="text-xs sm:text-sm font-medium text-black/70">
+        Unlimited visual scale estimation · 36 verified real-world &amp; pop-culture silhouettes · Zero signup
+      </p>
+    </div>
+  </section>
+
+  <!-- Immediate Playable Game Canvas (Above the Fold!) -->
+  <SizeItUpGame initialMode="classic" />
+
+  <!-- Figma Color Block 1: LIME (#dceeb1) — 5 Playable Modes -->
+  <section class="w-full border-b border-black bg-[#dceeb1] py-12 sm:py-16" data-track-sec="modes-grid">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="font-mono-tech text-xs font-bold uppercase tracking-wider bg-black text-white px-2.5 py-1 rounded">
+            5 PLAYABLE MODES
+          </span>
+          <h2 class="mt-3 text-3xl sm:text-5xl font-extrabold tracking-tight text-black">
+            Pick your scale arena
+          </h2>
+        </div>
+        <a href="/modes/" class="figma-pill bg-black text-white px-5 py-2.5 text-sm font-bold hover:bg-[#ff3d8b]">
+          Explore All Modes →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {GAME_MODES.map((m) => (
+          <a
+            href={`/modes/${m.slug}/`}
+            class="group block rounded-2xl border-2 border-black bg-white p-6 transition-transform hover:-translate-y-1"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="font-mono-tech text-xs font-bold px-2.5 py-1 rounded-full border border-black text-black"
+                style={`background-color: ${m.blockColor};`}
+              >
+                {m.badge}
+              </span>
+              <span class="font-mono-tech text-xs font-bold text-black/50 group-hover:text-[#ff3d8b]">PLAY →</span>
+            </div>
+            <h3 class="mt-4 text-xl font-extrabold text-black">{m.name}</h3>
+            <p class="mt-2 text-sm text-black/75 leading-relaxed">{m.description}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Figma Color Block 2: LILAC (#c5b0f4) — Methodology & Scoring -->
+  <section class="w-full border-b border-black bg-[#c5b0f4] py-12 sm:py-16" data-track-sec="methodology">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-5">
+        <span class="font-mono-tech text-xs font-bold uppercase tracking-wider bg-black text-white px-2.5 py-1 rounded">
+          SCORING MATH
+        </span>
+        <h2 class="mt-3 text-3xl sm:text-5xl font-extrabold tracking-tight text-black leading-tight">
+          True 1:1 viewport normalization
+        </h2>
+        <p class="mt-4 text-base text-black/85 leading-relaxed">
+          Most human brains underestimate vertical landmarks and overestimate handheld gear by 25–45%. Our canvas locks both silhouettes into a single pixel-per-meter ratio and scores your guess with a symmetric log-ratio curve — so being 1.25× too big carries the exact same penalty as being 0.80× too small.
+        </p>
+      </div>
+
+      <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl border-2 border-black bg-[#dceeb1] p-5">
+          <div class="font-mono-tech text-xs font-bold uppercase text-black/70">🟩 92% – 100%</div>
+          <div class="mt-2 text-2xl font-extrabold text-black">Bullseye</div>
+          <p class="mt-2 text-sm text-black/80">Within ~5% of real-world metric truth. Keeps your streak alive with a victory chord.</p>
+        </div>
+        <div class="rounded-2xl border-2 border-black bg-[#f4ecd6] p-5">
+          <div class="font-mono-tech text-xs font-bold uppercase text-black/70">🟨 75% – 91.9%</div>
+          <div class="mt-2 text-2xl font-extrabold text-black">Sharp Eye</div>
+          <p class="mt-2 text-sm text-black/80">Within ~18% of exact scale. Solid spatial intuition that still extends your active streak.</p>
+        </div>
+        <div class="rounded-2xl border-2 border-black bg-[#efd4d4] p-5">
+          <div class="font-mono-tech text-xs font-bold uppercase text-black/70">🟥 Under 75%</div>
+          <div class="mt-2 text-2xl font-extrabold text-black">Off Scale</div>
+          <p class="mt-2 text-sm text-black/80">Resets your streak and reveals the dashed green true-scale silhouette overlay immediately.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Figma Color Block 3: MINT (#c8e6cd) — Verified Object Scale Atlas -->
+  <section class="w-full border-b border-black bg-[#c8e6cd] py-12 sm:py-16" data-track-sec="object-atlas">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="font-mono-tech text-xs font-bold uppercase tracking-wider bg-black text-white px-2.5 py-1 rounded">
+            VERIFIED SCALE ATLAS
+          </span>
+          <h2 class="mt-3 text-3xl sm:text-5xl font-extrabold tracking-tight text-black">
+            Study the benchmarks
+          </h2>
+        </div>
+        <a href="/objects/" class="figma-pill bg-black text-white px-5 py-2.5 text-sm font-bold hover:bg-[#ff3d8b]">
+          Browse All {SCALE_OBJECTS.length} Objects →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        {featuredObjects.map((obj) => (
+          <a
+            href={`/objects/${obj.slug}/`}
+            class="group rounded-2xl border-2 border-black bg-white p-4 transition-transform hover:-translate-y-1 flex flex-col justify-between"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-mono-tech text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#f7f7f5] border border-[#e6e6e6] text-black">
+                  {obj.tag}
+                </span>
+                <span class="font-mono-tech text-[10px] font-bold uppercase text-[#ff3d8b]">{obj.axis}</span>
+              </div>
+              <div class="my-4 h-20 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" class="h-16 w-16" aria-hidden="true">
+                  <path d={obj.svgPath} fill="#1f1d3d" stroke="#000000" stroke-width="2" />
+                </svg>
+              </div>
+              <h3 class="text-sm sm:text-base font-extrabold text-black group-hover:text-[#ff3d8b]">{obj.name}</h3>
+            </div>
+            <div class="mt-2 pt-2 border-t border-[#e6e6e6] font-mono-tech text-xs font-bold text-black">
+              {formatMeters(obj.meters)}
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Figma Color Block 4: DEEP NAVY (#1f1d3d) — FAQ & Honest Scope -->
+  <section class="w-full bg-[#1f1d3d] text-white py-12 sm:py-16" data-track-sec="faq">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-5">
+          <span class="font-mono-tech text-xs font-bold uppercase tracking-wider bg-[#ff3d8b] text-white px-2.5 py-1 rounded">
+            FAQ &amp; SCOPE
+          </span>
+          <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+            Frequently asked questions
+          </h2>
+          <div class="mt-6 rounded-2xl border border-white/20 bg-white/5 p-5">
+            <h3 class="text-sm font-mono-tech font-bold uppercase text-[#dceeb1]">Who Should Skip This</h3>
+            <p class="mt-2 text-sm text-white/80 leading-relaxed">
+              Skip Size It Up Infinite if you need CAD-grade engineering blueprints or sub-millimeter tolerances for manufacturing. This canvas is built for rapid spatial intuition training, trivia fans, classrooms, and daily puzzle streaks.
+            </p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-3">
+          {homeFaqs.map((item) => (
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-5">
+              <h3 class="text-base font-extrabold text-white">{item.q}</h3>
+              <p class="mt-2 text-sm text-white/80 leading-relaxed">{item.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="mt-10 pt-8 border-t border-white/15">
+        <div class="mb-8 rounded-2xl border border-white/20 bg-white/5 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="font-mono-tech text-[11px] font-bold uppercase text-[#dceeb1]">SCALE MODELS &amp; STEM PICKS</span>
+              <h3 class="text-lg font-extrabold text-white mt-0.5">Recommended for Spatial &amp; Scale Enthusiasts</h3>
+            </div>
+            <span class="font-mono-tech text-[10px] text-white/60">FTC Disclosure: Partner links below may earn a small commission at no cost to you.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {SITE.defaultAffiliates.slice(0, 3).map((aff) => (
+              <a
+                href={`/api/go?p=${encodeURIComponent(aff.slug)}&pos=home-picks`}
+                target="_blank"
+                rel="sponsored nofollow noopener noreferrer"
+                class="rounded-xl border border-white/15 bg-white/10 p-4 hover:bg-white/15 transition-colors flex flex-col justify-between"
+              >
+                <div>
+                  <span class="font-mono-tech text-[10px] font-bold uppercase text-[#f4ecd6]">{aff.badge}</span>
+                  <div class="mt-1 text-sm font-extrabold text-white">{aff.name}</div>
+                  <p class="mt-1 text-xs text-white/75 leading-relaxed">{aff.desc}</p>
+                </div>
+                <div class="mt-3 font-mono-tech text-xs font-bold text-[#dceeb1]">{aff.ctaLabel}</div>
+              </a>
+            ))}
+          </div>
+        </div>
+        <MicroFeedbackBar />
+      </div>
+    </div>
+  </section>
+</BaseLayout>

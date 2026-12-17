@@ -1,0 +1,884 @@
+---
+import { GAME_MODES, SCALE_OBJECTS, CURATED_PAIRS } from '../data/objects';
+
+interface Props {
+  initialMode?: string;
+  initialTarget?: string;
+}
+
+const { initialMode = 'classic', initialTarget = '' } = Astro.props;
+const objectsJson = JSON.stringify(SCALE_OBJECTS);
+const pairsJson = JSON.stringify(CURATED_PAIRS);
+const modesJson = JSON.stringify(GAME_MODES.map((m) => ({ id: m.id, name: m.name, shortName: m.shortName, blockColor: m.blockColor })));
+---
+
+<section id="play" data-track-sec="game-canvas" class="w-full border-b border-[#e6e6e6] bg-white">
+  <div class="mx-auto max-w-6xl px-3 sm:px-6 pt-3 pb-6 sm:pt-5 sm:pb-8">
+    <!-- Top Compact Mode Strip + Live Telemetry Pill -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6e6e6]">
+      <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Game modes" id="mode-tabs">
+        {GAME_MODES.map((m) => (
+          <button
+            type="button"
+            data-mode-btn={m.id}
+            role="tab"
+            aria-selected={m.id === initialMode ? 'true' : 'false'}
+            class:list={[
+              'figma-pill px-3 py-1.5 text-xs sm:text-sm font-bold border cursor-pointer',
+              m.id === initialMode
+                ? 'bg-black text-white border-black'
+                : 'bg-[#f7f7f5] text-black border-[#e6e6e6] hover:border-black',
+            ]}
+          >
+            {m.shortName}
+          </button>
+        ))}
+      </div>
+
+      <div class="flex items-center gap-2 text-xs font-mono-tech">
+        <span class="rounded-full bg-[#dceeb1] px-2.5 py-1 font-bold text-black" id="hud-streak">Streak 0</span>
+        <span class="rounded-full bg-[#f4ecd6] border border-[#e6e6e6] px-2.5 py-1 font-bold text-black" id="hud-best">Best 0</span>
+        <span class="rounded-full bg-[#f7f7f5] border border-[#e6e6e6] px-2.5 py-1 font-semibold text-black" id="hud-avg">Avg —</span>
+        <button
+          type="button"
+          id="btn-sfx-toggle"
+          class="figma-pill border border-[#e6e6e6] bg-white px-2.5 py-1 font-bold text-black hover:border-black cursor-pointer"
+          aria-label="Toggle sound effects"
+          title="Toggle sound effects"
+        >
+          SFX: ON
+        </button>
+        <button
+          type="button"
+          id="btn-embed-copy"
+          class="hidden sm:inline-flex figma-pill border border-[#e6e6e6] bg-white px-2.5 py-1 font-bold text-black hover:border-black cursor-pointer"
+          title="Copy iframe embed code"
+        >
+          &lt;&gt; Embed
+        </button>
+      </div>
+    </div>
+
+    <!-- Round Header Bar -->
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="round-pill" class="font-mono-tech text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-black text-white font-bold">
+            ROUND 1 · INFINITE
+          </span>
+          <span id="axis-pill" class="font-mono-tech text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-[#c5b0f4] text-black font-bold">
+            COMPARE LENGTH
+          </span>
+        </div>
+        <h2 id="prompt-heading" class="mt-1 text-lg sm:text-2xl font-extrabold tracking-tight text-black">
+          Resize the mystery silhouette to match real-world scale
+        </h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="btn-unit-toggle"
+          class="figma-pill border border-[#e6e6e6] bg-[#f7f7f5] px-3 py-1 text-xs font-mono-tech font-bold text-black hover:border-black cursor-pointer"
+        >
+          Metric (m/cm)
+        </button>
+      </div>
+    </div>
+
+    <!-- Spatial Figma Dot-Grid Interactive Stage -->
+    <div
+      id="scale-stage"
+      class="figma-dot-canvas relative mt-3 rounded-2xl border-2 border-black overflow-hidden select-none"
+      style="min-height: 295px; height: clamp(295px, 44vh, 410px);"
+    >
+      <!-- Top-left Figma Canvas Coordinate Badge -->
+      <div class="pointer-events-none absolute top-2.5 left-3 z-10 flex items-center gap-1.5 font-mono-tech text-[11px] font-bold text-black/70">
+        <span class="inline-block h-2 w-2 rounded-full bg-[#1ea64a]"></span>
+        <span id="stage-scale-readout">1:1 SHARED VIEWPORT</span>
+      </div>
+
+      <!-- Baseline Ground Line -->
+      <div class="pointer-events-none absolute bottom-10 left-4 right-4 h-[2px] bg-black/15"></div>
+
+      <!-- Reference-Top Horizontal Visual Alignment Ruler -->
+      <div
+        id="ref-guide-line"
+        class="pointer-events-none absolute left-4 right-4 border-t border-dashed border-[#1f1d3d]/35 transition-all duration-200"
+        style="bottom: 140px;"
+      ></div>
+
+      <!-- Two-Column True-Scale Floor Container -->
+      <div class="absolute inset-x-0 bottom-10 top-9 flex items-end justify-around px-4 sm:px-10 gap-4">
+        <!-- LEFT: Reference Object (Fixed Known Anchor) -->
+        <div class="flex flex-col items-center justify-end h-full max-w-[44%]">
+          <div id="ref-box" class="relative flex items-end justify-center transition-all duration-300">
+            <svg id="ref-svg" viewBox="0 0 100 100" class="w-full h-full overflow-visible" aria-hidden="true">
+              <path id="ref-path" d="" fill="#1f1d3d" stroke="#000000" stroke-width="2" vector-effect="non-scaling-stroke" />
+            </svg>
+            <!-- Known Dimension Tag -->
+            <div
+              id="ref-dim-badge"
+              class="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-[#1f1d3d] px-2 py-0.5 font-mono-tech text-[11px] font-bold text-white shadow-sm"
+            >
+              —
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Mystery Target Silhouette (Interactive Figma Bounding Box) -->
+        <div class="flex flex-col items-center justify-end h-full max-w-[50%]">
+          <div class="relative flex items-end justify-center">
+            <!-- Ghost True-Scale Overlay (Revealed on Lock In) -->
+            <div
+              id="truth-ghost-box"
+              class="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 hidden items-end justify-center border-2 border-dashed border-[#1ea64a] bg-[#1ea64a]/10 transition-all duration-300"
+            >
+              <svg id="truth-svg" viewBox="0 0 100 100" class="w-full h-full opacity-45" aria-hidden="true">
+                <path id="truth-path" d="" fill="#1ea64a" />
+              </svg>
+              <div
+                id="truth-dim-badge"
+                class="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-[#1ea64a] px-2 py-0.5 font-mono-tech text-[11px] font-bold text-white"
+              >
+                TRUE
+              </div>
+            </div>
+
+            <!-- Interactive Resizable Guess Box -->
+            <div
+              id="target-box"
+              class="relative flex items-end justify-center border-2 border-[#ff3d8b] bg-[#ff3d8b]/5 cursor-ns-resize touch-none"
+              title="Drag up or down to resize"
+            >
+              <span class="figma-handle -top-[6px] -left-[6px]"></span>
+              <span class="figma-handle -top-[6px] -right-[6px]"></span>
+              <span class="figma-handle -bottom-[6px] -left-[6px]"></span>
+              <span class="figma-handle -bottom-[6px] -right-[6px]"></span>
+
+              <svg id="target-svg" viewBox="0 0 100 100" class="w-full h-full overflow-visible" aria-hidden="true">
+                <path id="target-path" d="" fill="#ff3d8b" fill-opacity="0.88" stroke="#000000" stroke-width="2" vector-effect="non-scaling-stroke" />
+              </svg>
+
+              <!-- Live Guess Badge -->
+              <div
+                id="guess-dim-badge"
+                class="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-[#ff3d8b] px-2 py-0.5 font-mono-tech text-[11px] font-bold text-white shadow-sm"
+              >
+                DRAG OR SLIDE
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floor Labels -->
+      <div class="pointer-events-none absolute bottom-2 inset-x-0 flex items-center justify-around px-4 sm:px-10 text-center">
+        <div class="w-[44%] truncate">
+          <span class="font-mono-tech text-[10px] uppercase text-black/55 block leading-none">REFERENCE</span>
+          <span id="ref-name" class="text-xs sm:text-sm font-extrabold text-black">—</span>
+        </div>
+        <div class="w-[50%] truncate">
+          <span class="font-mono-tech text-[10px] uppercase text-[#ff3d8b] block leading-none">YOUR GUESS</span>
+          <span id="target-name" class="text-xs sm:text-sm font-extrabold text-black">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tactile Controls Bar (Above Mobile Fold!) -->
+    <div class="mt-3 rounded-2xl border border-[#e6e6e6] bg-[#f7f7f5] p-3 sm:p-4">
+      <div id="controls-active" class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex-1 flex items-center gap-3">
+          <button
+            type="button"
+            id="btn-shrink"
+            class="figma-pill h-9 w-9 shrink-0 border border-black bg-white text-lg font-extrabold text-black hover:bg-black hover:text-white cursor-pointer"
+            aria-label="Shrink silhouette"
+          >
+            −
+          </button>
+          <div class="flex-1">
+            <label for="scale-slider" class="sr-only">Resize mystery silhouette</label>
+            <input
+              id="scale-slider"
+              name="scaleRatio"
+              type="range"
+              min="15"
+              max="260"
+              step="1"
+              value="100"
+              class="figma-slider w-full"
+            />
+            <div class="mt-1 flex justify-between font-mono-tech text-[10px] text-black/55">
+              <span>TINY</span>
+              <span id="ratio-hint">Drag silhouette or slide · ↑/↓ keys</span>
+              <span>GIANT</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btn-grow"
+            class="figma-pill h-9 w-9 shrink-0 border border-black bg-white text-lg font-extrabold text-black hover:bg-black hover:text-white cursor-pointer"
+            aria-label="Grow silhouette"
+          >
+            +
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="btn-lock-in"
+          class="figma-pill w-full sm:w-auto bg-black text-white px-7 py-2.5 text-sm sm:text-base font-extrabold hover:bg-[#ff3d8b] cursor-pointer shrink-0"
+        >
+          Lock In Guess →
+        </button>
+      </div>
+
+      <!-- Post-Round Reveal Panel -->
+      <div id="controls-reveal" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div id="score-badge" class="rounded-xl bg-[#dceeb1] border-2 border-black px-3.5 py-1.5 text-center">
+              <div id="score-pct" class="font-mono-tech text-xl sm:text-2xl font-extrabold text-black leading-none">96.4%</div>
+              <div id="score-tier" class="font-mono-tech text-[10px] font-bold uppercase text-black/80 mt-0.5">BULLSEYE</div>
+            </div>
+            <div>
+              <div id="reveal-comparison" class="text-sm sm:text-base font-extrabold text-black">—</div>
+              <p id="reveal-fact" class="text-xs sm:text-sm text-black/75 max-w-xl mt-0.5">—</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              id="btn-next-round"
+              class="figma-pill flex-1 sm:flex-none bg-black text-white px-6 py-2.5 text-sm font-extrabold hover:bg-[#1ea64a] cursor-pointer"
+            >
+              Next Round →
+            </button>
+            <button
+              type="button"
+              id="btn-copy-emoji"
+              class="figma-pill border border-black bg-white text-black px-4 py-2.5 text-xs sm:text-sm font-bold hover:bg-[#dceeb1] cursor-pointer"
+            >
+              Copy Emoji Score
+            </button>
+            <button
+              type="button"
+              id="btn-challenge-friend"
+              class="figma-pill border border-black bg-[#f4ecd6] text-black px-4 py-2.5 text-xs sm:text-sm font-bold hover:bg-black hover:text-white cursor-pointer"
+            >
+              Challenge Friend
+            </button>
+            <button
+              type="button"
+              id="btn-download-card"
+              class="figma-pill border border-black bg-[#c5b0f4] text-black px-4 py-2.5 text-xs sm:text-sm font-bold hover:bg-black hover:text-white cursor-pointer"
+            >
+              1200×630 PNG Card
+            </button>
+          </div>
+        </div>
+        <!-- Daily 5 End-of-Challenge Summary Banner -->
+        <div id="daily-summary-banner" class="hidden rounded-xl border-2 border-black bg-[#dceeb1] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div id="daily-summary-title" class="font-mono-tech text-xs font-extrabold uppercase text-black">DAILY 5 COMPLETE</div>
+            <div id="daily-summary-stats" class="text-sm font-extrabold text-black mt-0.5">—</div>
+          </div>
+          <button
+            type="button"
+            id="btn-native-share"
+            class="figma-pill bg-black text-white px-4 py-2 text-xs font-bold hover:bg-[#ff3d8b] cursor-pointer"
+          >
+            Share Daily Result ↗
+          </button>
+        </div>
+        <div id="copy-toast" class="hidden font-mono-tech text-xs font-bold text-[#1ea64a]"></div>
+      </div>
+    </div>
+
+    <!-- Compact History Ribbon (Emoji Squares) -->
+    <div id="history-ribbon" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tech text-black/70">
+      <div class="flex items-center gap-1.5">
+        <span class="font-bold text-black">Session:</span>
+        <span id="emoji-strip">Play Round 1 to start your accuracy streak</span>
+      </div>
+      <span id="source-credit" class="text-[11px] text-black/50">Verified metrics: Smithsonian · NOAA · ISO · NASA</span>
+    </div>
+  </div>
+</section>
+
+<script define:vars={{ objectsJson, pairsJson, modesJson, initialMode, initialTarget }}>
+  (function () {
+    const OBJECTS = JSON.parse(objectsJson);
+    const PAIRS = JSON.parse(pairsJson);
+    const OBJ_MAP = Object.fromEntries(OBJECTS.map((o) => [o.slug, o]));
+
+    let mode = initialMode || 'classic';
+    let targetParam = initialTarget || '';
+    let useImperial = false;
+    let sfxEnabled = true;
+    let roundNum = 1;
+    let streak = 0;
+    let bestStreak = 0;
+    let totalRounds = 0;
+    let lastAccuracy = 0;
+    let scores = [];
+    let emojis = [];
+    let currentPair = null;
+    let locked = false;
+    let guessScalePct = 100; // 15..260 mapped to visual scale factor
+    let usedPairKeys = new Set();
+    let audioCtx = null;
+
+    // Load persisted localStorage stats safely (Safari private-mode safe)
+    try {
+      const saved = JSON.parse(localStorage.getItem('sizeitup_stats_v1') || '{}');
+      bestStreak = Number(saved.bestStreak || 0) || 0;
+      totalRounds = Number(saved.totalRounds || 0) || 0;
+    } catch {}
+
+    function persistStats() {
+      try {
+        localStorage.setItem('sizeitup_stats_v1', JSON.stringify({ bestStreak, totalRounds }));
+      } catch {}
+    }
+
+    // Parse URL params (?mode=animals&target=blue-whale)
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const qMode = sp.get('mode');
+      if (qMode && ['classic', 'animals', 'geography', 'pop-culture', 'daily'].includes(qMode)) {
+        mode = qMode;
+      }
+      const qTarget = (sp.get('target') || '').trim().toLowerCase();
+      if (qTarget && OBJ_MAP[qTarget]) {
+        targetParam = qTarget;
+      }
+    } catch {}
+
+    const $ = (id) => document.getElementById(id);
+
+    function playTone(type) {
+      if (!sfxEnabled) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'tick') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+          osc.start(now);
+          osc.stop(now + 0.04);
+        } else if (type === 'bullseye') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.07);
+          osc.frequency.setValueAtTime(783.99, now + 0.14);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        } else if (type === 'good') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554.37, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(140, now + 0.22);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        }
+      } catch {}
+    }
+
+    function fmtSize(m) {
+      if (useImperial) {
+        if (m < 0.9) return (m * 39.3701).toFixed(1) + ' in';
+        const ft = m * 3.28084;
+        return (ft >= 100 ? Math.round(ft).toLocaleString() : ft.toFixed(1)) + ' ft';
+      }
+      if (m < 1) return (m * 100).toFixed(1) + ' cm';
+      return (m >= 100 ? Math.round(m).toLocaleString() : m.toFixed(1)) + ' m';
+    }
+
+    function dailySeedHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return Math.abs(h);
+    }
+
+    function getDailyPairs() {
+      const today = new Date().toISOString().slice(0, 10);
+      const pool = [...PAIRS];
+      const out = [];
+      for (let i = 0; i < 5 && pool.length; i++) {
+        const idx = dailySeedHash(today + ':' + i) % pool.length;
+        out.push(pool.splice(idx, 1)[0]);
+      }
+      return out;
+    }
+
+    function pickNextPair() {
+      if (targetParam && roundNum === 1) {
+        const direct = PAIRS.find((p) => p.target === targetParam || p.ref === targetParam);
+        if (direct) {
+          usedPairKeys.add(direct.ref + ':' + direct.target);
+          return direct;
+        }
+      }
+      if (mode === 'daily') {
+        const daily = getDailyPairs();
+        return daily[(roundNum - 1) % daily.length];
+      }
+      let pool = mode === 'classic' ? PAIRS : PAIRS.filter((p) => p.mode === mode);
+      if (!pool.length) pool = PAIRS;
+      const fresh = pool.filter((p) => !usedPairKeys.has(p.ref + ':' + p.target));
+      const candidates = fresh.length ? fresh : pool;
+      if (!fresh.length) usedPairKeys.clear();
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      usedPairKeys.add(pick.ref + ':' + pick.target);
+      return pick;
+    }
+
+    function getStagePixels() {
+      const stage = $('scale-stage');
+      const maxH = Math.max(170, Math.min(270, (stage ? stage.clientHeight : 320) - 96));
+      return { maxH, refBaseH: Math.round(maxH * 0.48) };
+    }
+
+    function renderSilhouettes() {
+      if (!currentPair) return;
+      const refObj = OBJ_MAP[currentPair.ref];
+      const tgtObj = OBJ_MAP[currentPair.target];
+      if (!refObj || !tgtObj) return;
+
+      const { maxH, refBaseH } = getStagePixels();
+      const trueRatio = tgtObj.meters / refObj.meters;
+      // Normalize so neither reference nor true target exceeds stage bounds
+      const refH = trueRatio > 2.2 ? Math.round(maxH / Math.min(trueRatio * 1.15, 3.6)) : refBaseH;
+      const refW = Math.max(36, Math.min(180, Math.round(refH * refObj.aspect)));
+
+      const refBox = $('ref-box');
+      refBox.style.height = refH + 'px';
+      refBox.style.width = refW + 'px';
+      const guideLine = $('ref-guide-line');
+      if (guideLine) guideLine.style.bottom = (40 + refH) + 'px';
+      $('ref-path').setAttribute('d', refObj.svgPath);
+      $('ref-name').textContent = refObj.name;
+      $('ref-dim-badge').textContent = fmtSize(refObj.meters);
+
+      // Compute guessed height from slider (slider 15..260 maps ratio 0.25x..3.8x of refH)
+      const guessMult = guessScalePct / 100;
+      const guessH = Math.max(24, Math.min(maxH, Math.round(refH * guessMult)));
+      const guessW = Math.max(32, Math.min(220, Math.round(guessH * tgtObj.aspect)));
+
+      const targetBox = $('target-box');
+      targetBox.style.height = guessH + 'px';
+      targetBox.style.width = guessW + 'px';
+      $('target-path').setAttribute('d', tgtObj.svgPath);
+      $('target-name').textContent = tgtObj.name;
+
+      const estMeters = refObj.meters * (guessH / refH);
+      $('guess-dim-badge').textContent = locked ? 'YOUR GUESS: ' + fmtSize(estMeters) : fmtSize(estMeters) + ' ?';
+
+      if (locked) {
+        const truthH = Math.max(24, Math.min(maxH, Math.round(refH * trueRatio)));
+        const truthW = Math.max(32, Math.min(220, Math.round(truthH * tgtObj.aspect)));
+        const truthBox = $('truth-ghost-box');
+        truthBox.style.height = truthH + 'px';
+        truthBox.style.width = truthW + 'px';
+        $('truth-path').setAttribute('d', tgtObj.svgPath);
+        $('truth-dim-badge').textContent = 'TRUE: ' + fmtSize(tgtObj.meters);
+      }
+    }
+
+    function startRound() {
+      locked = false;
+      currentPair = pickNextPair();
+      const refObj = OBJ_MAP[currentPair.ref];
+      const tgtObj = OBJ_MAP[currentPair.target];
+      // Start at a deliberately off initial size so user actively resizes
+      guessScalePct = Math.round(55 + Math.random() * 85);
+      $('scale-slider').value = String(guessScalePct);
+      $('truth-ghost-box').classList.add('hidden');
+      $('truth-ghost-box').classList.remove('flex');
+      $('controls-active').classList.remove('hidden');
+      $('controls-reveal').classList.add('hidden');
+      $('daily-summary-banner').classList.add('hidden');
+      $('copy-toast').classList.add('hidden');
+      $('hud-best').textContent = 'Best ' + bestStreak;
+
+      const modeLabel = mode === 'daily' ? 'DAILY ' + Math.min(roundNum, 5) + '/5' : 'ROUND ' + roundNum + ' · ' + mode.toUpperCase();
+      $('round-pill').textContent = modeLabel;
+      $('axis-pill').textContent = 'COMPARE ' + tgtObj.axis.toUpperCase();
+      $('prompt-heading').textContent = 'How big is ' + tgtObj.name + ' compared to ' + refObj.name + '?';
+      $('source-credit').textContent = 'Source: ' + tgtObj.source;
+      renderSilhouettes();
+    }
+
+    function lockInGuess() {
+      if (locked || !currentPair) return;
+      locked = true;
+      const refObj = OBJ_MAP[currentPair.ref];
+      const tgtObj = OBJ_MAP[currentPair.target];
+      const refH = parseFloat($('ref-box').style.height) || 100;
+      const guessH = parseFloat($('target-box').style.height) || 100;
+      const guessedMeters = refObj.meters * (guessH / refH);
+      const ratioErr = Math.abs(Math.log(guessedMeters / tgtObj.meters));
+      const accuracy = Math.max(0, Math.min(100, Math.round(100 * Math.exp(-ratioErr * 1.65) * 10) / 10));
+
+      lastAccuracy = accuracy;
+      scores.push(accuracy);
+      totalRounds++;
+      let tier = 'OFF SCALE';
+      let badgeBg = '#efd4d4';
+      let em = '🟥';
+      if (accuracy >= 92) {
+        tier = 'BULLSEYE!';
+        badgeBg = '#dceeb1';
+        em = '🟩';
+        streak++;
+        playTone('bullseye');
+      } else if (accuracy >= 75) {
+        tier = 'SHARP EYE';
+        badgeBg = '#c8e6cd';
+        em = '🟨';
+        streak++;
+        playTone('good');
+      } else {
+        streak = 0;
+        playTone('miss');
+      }
+      if (streak > bestStreak) bestStreak = streak;
+      persistStats();
+      emojis.push(em);
+
+      $('truth-ghost-box').classList.remove('hidden');
+      $('truth-ghost-box').classList.add('flex');
+      renderSilhouettes();
+
+      $('score-badge').style.backgroundColor = badgeBg;
+      $('score-pct').textContent = accuracy.toFixed(1) + '%';
+      $('score-tier').textContent = tier;
+      const ratioStr = (tgtObj.meters / refObj.meters).toFixed(2) + '×';
+      $('reveal-comparison').textContent =
+        tgtObj.name + ' is ' + fmtSize(tgtObj.meters) + ' (' + ratioStr + ' the ' + refObj.name + ')';
+      $('reveal-fact').textContent = tgtObj.fact;
+
+      const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+      $('hud-streak').textContent = 'Streak ' + streak;
+      $('hud-best').textContent = 'Best ' + bestStreak;
+      $('hud-avg').textContent = 'Avg ' + avg.toFixed(1) + '%';
+      $('emoji-strip').textContent = emojis.slice(-10).join('') + '  (' + scores.length + ' rounds · ' + avg.toFixed(1) + '% avg)';
+
+      $('controls-active').classList.add('hidden');
+      $('controls-reveal').classList.remove('hidden');
+      if (mode === 'daily' && roundNum >= 5) {
+        const dayKey = new Date().toISOString().slice(0, 10);
+        const daily5 = scores.slice(-5);
+        const dAvg = daily5.reduce((a, b) => a + b, 0) / daily5.length;
+        $('daily-summary-title').textContent = 'DAILY 5 COMPLETE · ' + dayKey;
+        $('daily-summary-stats').textContent = emojis.slice(-5).join('') + '  5-Round Avg: ' + dAvg.toFixed(1) + '% · Best Streak: ' + bestStreak;
+        $('daily-summary-banner').classList.remove('hidden');
+      }
+      $('btn-next-round').textContent =
+        mode === 'daily' && roundNum >= 5 ? 'Play Unlimited Classic →' : 'Next Round →';
+
+      try {
+        if (window.__mfMarkPreviewOnce) window.__mfMarkPreviewOnce();
+      } catch {}
+    }
+
+    function updateModeButtons() {
+      document.querySelectorAll('[data-mode-btn]').forEach((btn) => {
+        const active = btn.getAttribute('data-mode-btn') === mode;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.className =
+          'figma-pill px-3 py-1.5 text-xs sm:text-sm font-bold border cursor-pointer ' +
+          (active ? 'bg-black text-white border-black' : 'bg-[#f7f7f5] text-black border-[#e6e6e6] hover:border-black');
+      });
+    }
+
+    // Mode tabs
+    document.querySelectorAll('[data-mode-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.getAttribute('data-mode-btn');
+        if (!nextMode) return;
+        mode = nextMode;
+        roundNum = 1;
+        usedPairKeys.clear();
+        updateModeButtons();
+        startRound();
+      });
+    });
+
+    // Slider + +/- buttons
+    const slider = $('scale-slider');
+    let lastTickVal = 100;
+    slider.addEventListener('input', () => {
+      if (locked) return;
+      guessScalePct = Number(slider.value);
+      if (Math.abs(guessScalePct - lastTickVal) >= 8) {
+        playTone('tick');
+        lastTickVal = guessScalePct;
+      }
+      renderSilhouettes();
+    });
+
+    $('btn-shrink').addEventListener('click', () => {
+      if (locked) return;
+      guessScalePct = Math.max(15, guessScalePct - 6);
+      slider.value = String(guessScalePct);
+      playTone('tick');
+      renderSilhouettes();
+    });
+
+    $('btn-grow').addEventListener('click', () => {
+      if (locked) return;
+      guessScalePct = Math.min(260, guessScalePct + 6);
+      slider.value = String(guessScalePct);
+      playTone('tick');
+      renderSilhouettes();
+    });
+
+    // Direct Pointer Drag on Mystery Silhouette Box
+    let dragging = false;
+    let dragStartY = 0;
+    let dragStartPct = 100;
+    const tgtBox = $('target-box');
+    tgtBox.addEventListener('pointerdown', (e) => {
+      if (locked) return;
+      dragging = true;
+      dragStartY = e.clientY;
+      dragStartPct = guessScalePct;
+      try { tgtBox.setPointerCapture(e.pointerId); } catch {}
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging || locked) return;
+      const dy = dragStartY - e.clientY;
+      guessScalePct = Math.max(15, Math.min(260, Math.round(dragStartPct + dy * 0.9)));
+      slider.value = String(guessScalePct);
+      renderSilhouettes();
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.id !== 'scale-slider') return;
+      if (e.key === 'ArrowUp' && !locked) {
+        e.preventDefault();
+        guessScalePct = Math.min(260, guessScalePct + 4);
+        slider.value = String(guessScalePct);
+        renderSilhouettes();
+      } else if (e.key === 'ArrowDown' && !locked) {
+        e.preventDefault();
+        guessScalePct = Math.max(15, guessScalePct - 4);
+        slider.value = String(guessScalePct);
+        renderSilhouettes();
+      } else if (e.key === 'Enter') {
+        if (!locked) lockInGuess();
+        else $('btn-next-round').click();
+      }
+    });
+
+    $('btn-lock-in').addEventListener('click', lockInGuess);
+    $('btn-next-round').addEventListener('click', () => {
+      if (mode === 'daily' && roundNum >= 5) {
+        mode = 'classic';
+        roundNum = 1;
+        updateModeButtons();
+      } else {
+        roundNum++;
+      }
+      startRound();
+    });
+
+    $('btn-unit-toggle').addEventListener('click', () => {
+      useImperial = !useImperial;
+      $('btn-unit-toggle').textContent = useImperial ? 'Imperial (ft/in)' : 'Metric (m/cm)';
+      renderSilhouettes();
+    });
+
+    $('btn-sfx-toggle').addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      $('btn-sfx-toggle').textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+    });
+
+    function showToast(msg) {
+      const el = $('copy-toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    async function copySafe(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    $('btn-copy-emoji').addEventListener('click', async () => {
+      const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
+      const txt =
+        'Size It Up Infinite (' + mode.toUpperCase() + ')\n' +
+        emojis.slice(-10).join('') + '  Avg ' + avg + '% · Streak ' + streak + '\n' +
+        'Play unlimited: https://sizeitupinfinite.com/?mode=' + encodeURIComponent(mode);
+      const ok = await copySafe(txt);
+      showToast(ok ? '✓ Copied emoji scorecard — paste straight into X, Discord, or Reddit!' : txt);
+    });
+
+    $('btn-challenge-friend').addEventListener('click', async () => {
+      if (!currentPair) return;
+      const refObj = OBJ_MAP[currentPair.ref];
+      const tgtObj = OBJ_MAP[currentPair.target];
+      const shareUrl =
+        'https://sizeitupinfinite.com/?mode=' +
+        encodeURIComponent(mode) +
+        '&target=' +
+        encodeURIComponent(tgtObj.slug) +
+        '#play';
+      const msg =
+        'I scored ' +
+        lastAccuracy.toFixed(1) +
+        '% guessing ' +
+        tgtObj.name +
+        ' vs ' +
+        refObj.name +
+        ' on Size It Up Infinite! Beat my eye: ' +
+        shareUrl;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Size It Up Infinite Challenge', text: msg, url: shareUrl });
+          return;
+        } catch {}
+      }
+      const ok = await copySafe(msg);
+      showToast(ok ? '✓ Copied direct challenge link — send to a friend to play this exact pair!' : msg);
+    });
+
+    $('btn-native-share').addEventListener('click', async () => {
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const daily5 = scores.slice(-5);
+      const dAvg = daily5.length ? (daily5.reduce((a, b) => a + b, 0) / daily5.length).toFixed(1) : '0.0';
+      const txt =
+        'Size It Up Infinite Daily 5 (' + dayKey + ')\n' +
+        emojis.slice(-5).join('') + '  Avg ' + dAvg + '%\n' +
+        'Play today’s 5 rounds: https://sizeitupinfinite.com/?mode=daily#play';
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Size It Up Infinite Daily 5', text: txt, url: 'https://sizeitupinfinite.com/?mode=daily#play' });
+          return;
+        } catch {}
+      }
+      const ok = await copySafe(txt);
+      showToast(ok ? '✓ Copied Daily 5 scorecard!' : txt);
+    });
+
+    $('btn-embed-copy').addEventListener('click', async () => {
+      const code = '<iframe src="https://sizeitupinfinite.com/?mode=' + encodeURIComponent(mode) + '&embed=1" width="100%" height="580" style="border:1px solid #e6e6e6;border-radius:16px" loading="lazy"></iframe>';
+      const ok = await copySafe(code);
+      if (ok) {
+        const orig = $('btn-embed-copy').textContent;
+        $('btn-embed-copy').textContent = '✓ Copied';
+        setTimeout(() => { $('btn-embed-copy').textContent = orig; }, 1800);
+      }
+    });
+
+    // 1-Click 1200x630 Figma-styled Shareable Score Card PNG
+    $('btn-download-card').addEventListener('click', () => {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 630;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+
+      // White canvas + dot grid
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1200, 630);
+      ctx.fillStyle = '#dcdcdc';
+      for (let x = 24; x < 1200; x += 28) {
+        for (let y = 24; y < 630; y += 28) {
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+
+      // Figma Lime & Lilac accent blocks
+      ctx.fillStyle = '#dceeb1';
+      ctx.fillRect(54, 54, 1092, 522);
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(54, 54, 1092, 522);
+
+      // Top Badge
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(96, 94, 340, 46);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('SIZE IT UP INFINITE · ' + mode.toUpperCase(), 114, 124);
+
+      const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
+      ctx.fillStyle = '#000000';
+      ctx.font = '800 96px sans-serif';
+      ctx.fillText(avg + '% ACCURACY', 96, 265);
+
+      ctx.fillStyle = '#ff3d8b';
+      ctx.font = '700 34px monospace';
+      ctx.fillText('STREAK: ' + streak + '   ·   ROUNDS: ' + scores.length, 96, 330);
+
+      // Emoji row
+      ctx.font = '46px sans-serif';
+      ctx.fillText((emojis.slice(-10).join(' ') || '🟩'), 96, 415);
+
+      // Footer CTA
+      ctx.fillStyle = '#1f1d3d';
+      ctx.fillRect(96, 470, 520, 62);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px monospace';
+      ctx.fillText('PLAY FREE: sizeitupinfinite.com', 124, 510);
+
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = 'size-it-up-infinite-score-' + mode + '.png';
+      a.click();
+      showToast('✓ Downloaded 1200×630 PNG Score Card!');
+    });
+
+    window.addEventListener('resize', renderSilhouettes);
+    updateModeButtons();
+    startRound();
+  })();
+</script>

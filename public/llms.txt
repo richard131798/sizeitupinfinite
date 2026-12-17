@@ -1,0 +1,19 @@
+# Size It Up Infinite
+
+> Size It Up Infinite — Interactive Practice Quiz & Readiness Trainer
+
+## Key Pages
+- [Home](https://sizeitupinfinite.com/): Main interactive hub and quick-start workspace
+- [Main Tool / Directory](https://sizeitupinfinite.com/#play): Browser-local interactive utility with zero signup
+- [Practical Guides](https://sizeitupinfinite.com/modes/): Reference guides and checklists
+- [About](https://sizeitupinfinite.com/about/): Editorial standards and methodology
+- [Privacy](https://sizeitupinfinite.com/privacy/): Privacy and cookie policy
+- [Disclosure & Refund Policy](https://sizeitupinfinite.com/refund/): Affiliate disclosure and refund terms
+
+## Agentic & MCP Discovery
+- [AI Catalog (ARD 1.0)](https://sizeitupinfinite.com/.well-known/ai-catalog.json): Machine-readable catalog of read-only MCP resources
+- [MCP Server Card](https://sizeitupinfinite.com/mcp/server-card): Tool schemas and Streamable HTTP transport metadata
+- [Read-Only MCP Endpoint](https://sizeitupinfinite.com/mcp): JSON-RPC 2.0 Streamable HTTP endpoint (`tools/list`, `tools/call`)
+
+## Contact
+- Email: play@sizeitupinfinite.com

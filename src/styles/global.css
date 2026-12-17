@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  --fg-primary: #000000;
+  --fg-on-primary: #ffffff;
+  --fg-ink: #000000;
+  --fg-canvas: #ffffff;
+  --fg-hairline: #e6e6e6;
+  --fg-surface-soft: #f7f7f5;
+  --fg-lime: #dceeb1;
+  --fg-lilac: #c5b0f4;
+  --fg-cream: #f4ecd6;
+  --fg-pink: #efd4d4;
+  --fg-mint: #c8e6cd;
+  --fg-coral: #f3c9b6;
+  --fg-navy: #1f1d3d;
+  --fg-magenta: #ff3d8b;
+  --fg-success: #1ea64a;
+}
+
+@layer base {
+  html {
+    background-color: var(--fg-canvas);
+    color: var(--fg-ink);
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--fg-canvas);
+    color: var(--fg-ink);
+    overflow-x: hidden;
+  }
+
+  .font-mono-tech {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.figma-dot-canvas {
+  background-color: #ffffff;
+  background-image: radial-gradient(#d4d4d4 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.figma-pill {
+  border-radius: 50px;
+  transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.figma-pill:active {
+  transform: scale(0.97);
+}
+
+.figma-handle {
+  width: 11px;
+  height: 11px;
+  background: #ffffff;
+  border: 2px solid #ff3d8b;
+  position: absolute;
+}
+
+/* Custom crisp Figma slider */
+input[type="range"].figma-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: #e6e6e6;
+  outline: none;
+}
+
+input[type="range"].figma-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #000000;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+}
+
+input[type="range"].figma-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #000000;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: ew-resize;
+}
